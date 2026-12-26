@@ -1,6 +1,7 @@
 const highlightMatch = (text, query) => {
   if (!query) return text;
-  const regex = new RegExp(`(${query})`, "gi");
+  const escapedQuery = query.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const regex = new RegExp(`(${escapedQuery})`, "gi");
   return text.replace(regex, `<mark>$1</mark>`);
 };
 
