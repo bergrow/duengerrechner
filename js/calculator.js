@@ -74,9 +74,7 @@ const savedState = JSON.parse(localStorage.getItem("savedState")) || [];
 
 const saveState = () => {
   // Skip rows that have no fertilizer selected yet
-  const jsonStr = JSON.stringify(savedState.filter(Boolean));
-  localStorage.setItem("savedState", jsonStr);
-  document.querySelector("#export-button").href = `data:application/json;charset=utf-8,${encodeURIComponent(jsonStr)}`;
+  localStorage.setItem("savedState", JSON.stringify(savedState.filter(Boolean)));
   const sharePath = new URL("share", window.location.href);
   document.querySelector("#share-link").value = `${sharePath}?${encodeSearchParam(savedState)}`;
 };
@@ -358,23 +356,4 @@ const updateChecklistMultiplier = (event) => {
 const resetCustomFerts = (event) => {
   localStorage.removeItem("customFertData");
   location.reload();
-};
-
-// Import Modal
-const saveImportModalForm = (event) => {
-  const data = saveModalForm(event);
-  const file = data.get("file");
-  const reader = new FileReader();
-  reader.onload = () => {
-    const importedState = JSON.parse(reader.result);
-    clearFertTable();
-    savedState.push(...importedState);
-    loadState();
-    saveState();
-  };
-  reader.onerror = () => {
-    showMessage("Error reading the file. Please try again.", "error");
-  };
-  reader.readAsText(file);
-  toggleModal(event);
 };

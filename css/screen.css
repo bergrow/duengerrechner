@@ -226,6 +226,60 @@ tfoot th {
 #checklist-modal select {
   margin-bottom: 0;
 }
+#schema-list {
+  padding: 0;
+}
+#schema-list li {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  list-style: none;
+}
+#schema-list button {
+  width: auto;
+}
+#schema-list button[name="delete"] {
+  --pico-color: var(--pico-form-element-invalid-active-border-color);
+  --pico-border-color: var(--pico-color);
+}
+#schema-list button[name="delete"]:hover {
+  --pico-color: var(--pico-del-color);
+}
+#schema-list input[type="radio"]:not(:checked) {
+  --pico-border-color: var(--pico-muted-color);
+}
+#schema-list svg {
+  display: block;
+  width: 1.25rem;
+  height: 1.25rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+#schema-list button[name="rename"],
+#schema-list input[type="text"] {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+}
+#schema-list button[name="rename"] {
+  overflow: hidden;
+  border-color: transparent;
+  background: none;
+  color: inherit;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: text;
+}
+#confirm-modal form {
+  display: contents;
+}
+.message {
+  margin-bottom: 0;
+  color: var(--pico-del-color);
+}
 .checked-off span {
   color: var(--pico-muted-color);
   text-decoration: line-through;
