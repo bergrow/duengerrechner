@@ -1,0 +1,37 @@
+name: Tag release
+
+# Merging releases/x.y into main tags the merge commit with the version from index.html.
+on:
+  pull_request:
+    branches: [main]
+    types: [closed]
+
+permissions:
+  contents: write
+
+jobs:
+  tag:
+    if: >-
+      github.event.pull_request.merged == true &&
+      startsWith(github.head_ref, 'releases/') &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    env:
+      BRANCH: ${{ github.head_ref }}
+      MERGE_COMMIT: ${{ github.event.pull_request.merge_commit_sha }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.merge_commit_sha }}
+
+      - name: Tag merge commit
+        run: |
+          version=$(sed -nE 's/.*Version ([0-9.]+) <small>.*/\1/p' index.html)
+          release="${BRANCH#releases/}"
+          # Guards against tagging an old version if the version bump did not run
+          if [[ "$version" != "$release" && "$version" != "$release".* ]]; then
+            echo "Version '$version' in index.html does not belong to $BRANCH" >&2
+            exit 1
+          fi
+          git tag "$version" "$MERGE_COMMIT"
+          git push origin "refs/tags/$version"

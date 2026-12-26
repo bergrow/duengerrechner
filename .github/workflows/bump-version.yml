@@ -1,0 +1,47 @@
+name: Bump version
+
+# Opening a pull request from releases/x.y into main adds the version bump as the
+# last commit of the release branch. The version is major.minor[.fix], see
+# .github/scripts/next-version.sh.
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, reopened, ready_for_review]
+
+permissions:
+  contents: write
+
+jobs:
+  bump:
+    if: >-
+      startsWith(github.head_ref, 'releases/') &&
+      github.event.pull_request.draft == false &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    env:
+      BRANCH: ${{ github.head_ref }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.head_ref }}
+
+      - name: Determine version
+        run: |
+          git fetch --depth=1 origin main
+          current=$(git show FETCH_HEAD:index.html | sed -nE 's/.*Version ([0-9.]+) <small>.*/\1/p')
+          version=$(.github/scripts/next-version.sh "$BRANCH" "$current")
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+
+      - name: Bump version
+        run: .github/scripts/bump-version.sh "$VERSION" "$(TZ=Europe/Berlin date +%F)"
+
+      - name: Commit and push
+        run: |
+          if git diff --quiet; then
+            echo "Nothing to commit"
+            exit 0
+          fi
+          git config user.name "bergrow"
+          git config user.email "165730126+bergrow@users.noreply.github.com"
+          git commit -am "Bump to version $VERSION"
+          git push origin "HEAD:$BRANCH"
