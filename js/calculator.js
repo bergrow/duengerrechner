@@ -140,7 +140,8 @@ const removeFertRow = () => {
   if (tbody.querySelectorAll("tr").length === 1) rowButtons.querySelectorAll("button")[1].disabled = true;
   removeRow(document.querySelector("#checklist-table tbody"));
   updateSums();
-  savedState.pop();
+  // Rows without a fertilizer have no entry in savedState, so only drop entries beyond the remaining rows
+  savedState.length = Math.min(savedState.length, tbody.querySelectorAll("tr").length);
   saveState();
 };
 
