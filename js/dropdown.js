@@ -30,13 +30,14 @@ const highlightDropdownItem = (items, index) => {
   items[index].scrollIntoView({ block: "nearest" });
 };
 
-const attachDropdownEventHandlers = (dropdownInput, data) => {
+// getData is called on every render, so items added later show up as well
+const attachDropdownEventHandlers = (dropdownInput, getData) => {
   dropdownInput.addEventListener("focus", (event) => {
     event.currentTarget.select();
-    renderDropdownItems(event.currentTarget, data, event.currentTarget.value.toLowerCase());
+    renderDropdownItems(event.currentTarget, getData(), event.currentTarget.value.toLowerCase());
   });
   dropdownInput.addEventListener("input", (event) =>
-    renderDropdownItems(event.currentTarget, data, event.currentTarget.value.toLowerCase())
+    renderDropdownItems(event.currentTarget, getData(), event.currentTarget.value.toLowerCase())
   );
   dropdownInput.addEventListener("blur", (event) => {
     const dropdown = event.currentTarget.closest("div").querySelector("ul.dropdown-list");
