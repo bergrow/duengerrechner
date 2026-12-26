@@ -28,11 +28,15 @@ const toggleModal = (e) => {
         l.classList.remove(closingClass, isOpenClass), l.style.removeProperty(scrollbarWidthCssVar), e.close();
       }, 400);
   };
+// The confirm modal opens on top of the visible modal, which has to stay open meanwhile
+const isConfirmModalOpen = () => document.getElementById("confirm-modal").open;
 document.addEventListener("click", (e) => {
-  null !== visibleModal && !visibleModal.querySelector("article").contains(e.target) && closeModal(visibleModal);
+  // composedPath still contains elements that were removed from the page by an earlier click handler
+  const isInside = e.composedPath().some((elem) => elem.matches?.("dialog article"));
+  null !== visibleModal && !isInside && !isConfirmModalOpen() && closeModal(visibleModal);
 }),
   document.addEventListener("keydown", (e) => {
-    "Escape" === e.key && visibleModal && closeModal(visibleModal);
+    "Escape" === e.key && visibleModal && !isConfirmModalOpen() && closeModal(visibleModal);
   });
 const getScrollbarWidth = () => window.innerWidth - document.documentElement.clientWidth,
   isScrollbarVisible = () => document.body.scrollHeight > screen.height,

@@ -29,6 +29,8 @@
     <script src="js/table.js"></script>
     <script src="js/helper.js"></script>
     <script src="js/fertilizers.js"></script>
+    <script src="js/share.js"></script>
+    <script src="js/schemas.js"></script>
     <script src="js/calculator.js"></script>
     <title>bergrows Düngerrechner</title>
   </head>
@@ -42,7 +44,7 @@
           <li>
             <hgroup>
               <h1>bergrows Düngerrechner</h1>
-              <p>Version 2.11.1 <small>(2026-02-06)</small></p>
+              <p>Version 2.12 <small>(2026-12-26)</small></p>
             </hgroup>
           </li>
         </ul>
@@ -88,10 +90,10 @@
             <details class="dropdown">
               <summary role="button" class="contrast outline">Schema</summary>
               <ul dir="rtl">
-                <li><a href="#" data-target="import-modal" onclick="toggleModal(event)">Import</a></li>
-                <li><a id="export-button" href="#" download="schema.json">Export</a></li>
+                <li><a href="#" data-target="load-modal" onclick="openLoadModal(event)">Laden</a></li>
+                <li><a href="#" data-target="save-modal" onclick="openSaveModal(event)">Speichern</a></li>
                 <li><a href="#" data-target="share-modal" onclick="toggleModal(event)">Teilen</a></li>
-                <li><a href="#" onclick="resetState()">Zurücksetzen</a></li>
+                <li><a href="#" onclick="clearFertTable()">Zurücksetzen</a></li>
               </ul>
             </details>
           </li>
@@ -300,7 +302,7 @@
                 </em>
                 <em
                   data-stage="gen"
-                  data-tooltip="Quellen: [7], [10]; abh. von K- und Ca-Konzentrationen"
+                  data-tooltip="Quellen: [7], [10], [16]; abh. von K- und Ca-Konzentrationen"
                   class="hidden"
                 >
                   35 - 75
@@ -315,7 +317,9 @@
               <td class="micro hidden">1,2 - 4,0</td>
               <td class="micro hidden">0,6 - 1,0</td>
               <td class="micro hidden">0,01 - 0,03</td>
-              <td class="micro hidden">0,12 - 0,4</td>
+              <td class="micro hidden">
+                <em data-tooltip="Quelle: [17]">0,35</em>
+              </td>
               <td class="last-col"></td>
             </tr>
           </tfoot>
@@ -361,12 +365,12 @@
             <label><b>Mikro</b></label>
             <hr />
             <fieldset class="grid">
-              <label><b>B</b> (%)<input name="b" type="number" min="0" max="100" step="0.001" /></label>
-              <label><b>Cu</b> (%)<input name="cu" type="number" min="0" max="100" step="0.001" /></label>
-              <label><b>Fe</b> (%)<input name="fe" type="number" min="0" max="100" step="0.001" /></label>
-              <label><b>Mn</b> (%)<input name="mn" type="number" min="0" max="100" step="0.001" /></label>
-              <label><b>Mo</b> (%)<input name="mo" type="number" min="0" max="100" step="0.001" /></label>
-              <label><b>Zn</b> (%)<input name="zn" type="number" min="0" max="100" step="0.001" /></label>
+              <label><b>B</b> (%)<input name="b" type="number" min="0" max="100" step="0.0001" /></label>
+              <label><b>Cu</b> (%)<input name="cu" type="number" min="0" max="100" step="0.0001" /></label>
+              <label><b>Fe</b> (%)<input name="fe" type="number" min="0" max="100" step="0.0001" /></label>
+              <label><b>Mn</b> (%)<input name="mn" type="number" min="0" max="100" step="0.0001" /></label>
+              <label><b>Mo</b> (%)<input name="mo" type="number" min="0" max="100" step="0.0001" /></label>
+              <label><b>Zn</b> (%)<input name="zn" type="number" min="0" max="100" step="0.0001" /></label>
             </fieldset>
           </form>
           <footer>
@@ -558,6 +562,8 @@
                     <option value="10">Stammlösung 10%</option>
                     <option value="5">Stammlösung 20%</option>
                     <option value="4">Stammlösung 25%</option>
+                    <option value="4.4248">Athena metrisch</option>
+                    <option value="4.1727">Athena imperial</option>
                   </select>
                 </td>
                 <td><span name="quantity"></span> <span name="u"></span></td>
@@ -581,19 +587,87 @@
           </footer>
         </article>
       </dialog>
-      <dialog id="import-modal">
+      <dialog id="load-modal">
         <article>
           <header>
-            <button aria-label="Close" rel="prev" data-target="import-modal" onclick="toggleModal(event)"></button>
-            <p><strong>📂 Schema importieren</strong></p>
+            <button aria-label="Close" rel="prev" data-target="load-modal" onclick="toggleModal(event)"></button>
+            <p><strong>📂 Schema laden</strong></p>
           </header>
-          <p>Hier kannst du ein gespeichertes Düngerschema wieder importieren.</p>
-          <form id="import-modal-form" data-target="import-modal" onsubmit="saveImportModalForm(event)">
-            <input name="file" type="file" accept="application/json" />
+          <p id="no-schemas">Du hast noch keine Schemas gespeichert.</p>
+          <form id="load-modal-form" onsubmit="saveLoadModalForm(event)" onchange="updateOpenButton()">
+            <fieldset>
+              <legend>Schema auswählen</legend>
+              <ul id="schema-list" class="shrink"></ul>
+            </fieldset>
           </form>
+          <template id="schema-item">
+            <li>
+              <input type="radio" name="schema" />
+              <button type="button" name="rename" title="Umbenennen"></button>
+              <button type="button" name="export" class="outline contrast" title="Exportieren" aria-label="Exportieren">
+                <svg aria-hidden="true" viewBox="0 0 24 24">
+                  <path d="M12 3v12" />
+                  <path d="M7 10l5 5 5-5" />
+                  <path d="M4 17v4h16v-4" />
+                </svg>
+              </button>
+              <button type="button" name="delete" class="outline contrast" title="Löschen" aria-label="Löschen">
+                <svg aria-hidden="true" viewBox="0 0 24 24">
+                  <path d="M3 6h18" />
+                  <path d="M8 6V3h8v3" />
+                  <path d="M5 6l1 15h12l1-15" />
+                  <path d="M10 11v6" />
+                  <path d="M14 11v6" />
+                </svg>
+              </button>
+            </li>
+          </template>
+          <label>
+            Schema aus einer Datei importieren
+            <input type="file" accept="application/json" onchange="importSchema(event)" />
+          </label>
+          <p id="load-message" class="message" role="status"></p>
           <footer>
-            <button data-target="import-modal" class="outline secondary" onclick="toggleModal(event)">Abbrechen</button>
-            <button form="import-modal-form">Importieren</button>
+            <button data-target="load-modal" class="outline secondary" onclick="toggleModal(event)">Abbrechen</button>
+            <button id="open-button" form="load-modal-form">Öffnen</button>
+          </footer>
+        </article>
+      </dialog>
+      <dialog id="save-modal">
+        <article>
+          <header>
+            <button aria-label="Close" rel="prev" data-target="save-modal" onclick="toggleModal(event)"></button>
+            <p><strong>💾 Schema speichern</strong></p>
+          </header>
+          <form id="save-modal-form" onsubmit="saveSaveModalForm(event)">
+            <label>
+              Name
+              <input
+                name="name"
+                type="text"
+                pattern=".*\S.*"
+                title="Bitte gib einen Namen ein."
+                autocomplete="off"
+                autofocus
+                required
+              />
+            </label>
+          </form>
+          <p id="save-message" class="message" role="status"></p>
+          <footer>
+            <button data-target="save-modal" class="outline secondary" onclick="toggleModal(event)">Abbrechen</button>
+            <button form="save-modal-form">Speichern</button>
+          </footer>
+        </article>
+      </dialog>
+      <dialog id="confirm-modal">
+        <article>
+          <p></p>
+          <footer>
+            <form method="dialog">
+              <button value="cancel" class="outline secondary">Abbrechen</button>
+              <button value="confirm"></button>
+            </form>
           </footer>
         </article>
       </dialog>
@@ -604,9 +678,7 @@
             <p><strong>🔗 Schema teilen</strong></p>
           </header>
           <p>Über diesen Link kannst du dein erstelltes Schema mit anderen teilen:</p>
-          <form id="import-modal-form" data-target="import-modal" onsubmit="saveImportModalForm(event)">
-            <input id="share-link" type="text" readonly="true" />
-          </form>
+          <input id="share-link" type="text" readonly="true" />
           <footer>
             <button data-target="share-modal" onclick="toggleModal(event)">Fertig</button>
           </footer>
@@ -709,10 +781,24 @@
               doi:<a href="https://doi.org/10.3389/fpls.2022.1015652">10.3389/fpls.2022.1015652</a>
             </li>
             <li
-              >Saloner A, Bernstein, N.. Nitrogen Source Matters: High NH4/NO3 Ratio Reduces Cannabinoids, Terpenoids,
+              >Saloner A, Bernstein, N. Nitrogen Source Matters: High NH4/NO3 Ratio Reduces Cannabinoids, Terpenoids,
               and Yield in Medical Cannabis. <i>Front Plant Sci.</i> 2022;13:830224. doi:<a
                 href="https://doi.org/10.3389/fpls.2022.830224"
                 >10.3389/fpls.2022.830224</a
+              >
+            </li>
+            <li
+              >Morad D, Bernstein N. From deficiency to toxicity: Magnesium increases cannabinoid and terpene production
+              in cannabis plants. <i>J Cannabis Res</i>. 2025;7(1):103. doi:<a
+                href="https://doi.org/10.1186/s42238-025-00358-9"
+                >10.1186/s42238-025-00358-9</a
+              >
+            </li>
+            <li>
+              Shiponi S, Bernstein N. The power of zinc: excess and deficiency of Zn decrease cannabinoids in cannabis
+              without Zn toxicity concerns to consumers. <i>J Cannabis Res</i>. 2026;8(1):33. doi:<a
+                href="https://doi.org/10.1186/s42238-026-00404-0"
+                >10.1186/s42238-026-00404-0</a
               >
             </li>
           </ol>
@@ -744,7 +830,7 @@
         </details>
         <p>Have fun and grow on! ✌️🏔️</p>
       </div>
-      <p>erstellt mit <b>bergrows Düngerrechner</b> v2.11.1</p>
+      <p>erstellt mit <b>bergrows Düngerrechner</b> v2.12</p>
     </footer>
     <script async src="https://scripts.simpleanalyticscdn.com/latest.js"></script>
     <noscript>

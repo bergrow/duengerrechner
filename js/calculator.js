@@ -25,6 +25,8 @@ var waterLimits = {
 const init = () => {
   populateWaterModalForm();
 
+  addCustomStockSolutions();
+
   const checklistRow = document.querySelector("#checklist-table tbody tr");
   checklistRow.addEventListener("input", (event) => updateChecklistRow(event.currentTarget));
 
@@ -32,11 +34,14 @@ const init = () => {
   fertRow.addEventListener("input", (event) => updateFertRow(event.currentTarget, checklistRow));
 
   const fertRowSearchInput = fertRow.querySelector("input[name=fertilizer]");
-  attachDropdownEventHandlers(fertRowSearchInput, allFertData());
+  attachDropdownEventHandlers(fertRowSearchInput, allFertData);
 
   const waterRow = document.querySelector("#water-row");
-  waterRow.addEventListener("input", (event) => updateWaterRow(event.currentTarget));
-  updateWaterRow(waterRow);
+  waterRow.addEventListener("input", (event) => {
+    updateWaterRow(event.currentTarget);
+    savedState.waterDilution = getWaterDilution();
+    saveState();
+  });
 
   const shareLink = document.querySelector("#share-link");
   shareLink.addEventListener("focus", () => shareLink.select());
@@ -53,7 +58,7 @@ const init = () => {
   const dateElem = document.querySelector("header > div > hgroup > p");
   dateElem.textContent = dateElem.textContent.replace(
     "TT.MM.JJJJ",
-    new Date().toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit", year: "numeric" })
+    new Date().toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit", year: "numeric" }),
   );
 
   // Load previous state
@@ -68,67 +73,44 @@ const toggleTheme = (event) => {
 };
 
 // Main Table
-const decodeSearchParam = (schemaSearchParam) => {
-  if (schemaSearchParam === null) return;
-  try {
-    const schema = atob(schemaSearchParam);
-    return schema
-      .split(";")
-      .map((item) => {
-        const [id, dose] = item.split(",").map((num) => Number(num));
-        if (isNaN(id) || id === undefined || isNaN(dose) || dose === undefined) return;
-        return { id: id, dose: dose };
-      })
-      .filter(Boolean);
-  } catch (error) {
-    return;
-  }
-};
 
-const encodeSearchParam = (schema) => {
-  const encoded = schema
-    .map((item) => {
-      return `${item.id},${item.dose}`;
-    })
-    .join(";");
-  return btoa(encoded);
-};
+// Rebuilds a state in the current format. In earlier versions, a state was only the array of fertilizers.
+// Rows that have no fertilizer selected yet are skipped.
+const getState = (state) => ({
+  waterDilution: state?.waterDilution ?? 0,
+  schema: (state?.schema ?? state ?? []).filter(Boolean),
+});
 
-const savedState =
-  decodeSearchParam(new URLSearchParams(window.location.search).get("s")) ||
-  JSON.parse(localStorage.getItem("savedState")) ||
-  [];
+const savedState = getState(JSON.parse(localStorage.getItem("savedState")));
 
 const saveState = () => {
-  const jsonStr = JSON.stringify(savedState);
-  localStorage.setItem("savedState", jsonStr);
-  document.querySelector("#export-button").href = `data:application/json;charset=utf-8,${encodeURIComponent(jsonStr)}`;
-  const basePath = `${window.location.origin}${window.location.pathname}`;
-  document.querySelector("#share-link").value = `${basePath}?s=${encodeSearchParam(savedState)}`;
+  localStorage.setItem("savedState", JSON.stringify(getState(savedState)));
+  const sharePath = new URL("share", window.location.href);
+  document.querySelector("#share-link").value = `${sharePath}?${encodeSearchParam(savedState.schema)}`;
 };
 
 const updateState = (row, id, dose) => {
-  savedState[row.rowIndex - 2] = { id: id, dose: dose };
+  savedState.schema[row.rowIndex - 2] = { id: id, dose: dose };
   saveState();
 };
 
 const loadState = () => {
-  if (savedState.length == 0) return;
-  if (savedState.length > 1) addFertRow(savedState.length - 1);
+  const { waterDilution, schema } = savedState;
+  const waterInput = document.querySelector("#water-row input[name=dilution]");
+  waterInput.value = waterDilution;
+  waterInput.dispatchEvent(new Event("input", { bubbles: true }));
+
+  if (schema.length == 0) return;
+  if (schema.length > 1) addFertRow(schema.length - 1);
   document.querySelectorAll("#fertilizer-table > tr").forEach((row, index) => {
-    const data = allFertData().find((item) => item.id == savedState[index].id);
+    const data = allFertData().find((item) => item.id == schema[index].id);
     if (data === undefined) return;
     const rowSearchInput = row.querySelector("input[name=fertilizer]");
     const doseInput = row.querySelector("input[name=dose]");
     rowSearchInput.value = data.name;
-    doseInput.value = savedState[index].dose;
+    doseInput.value = schema[index].dose;
     doseInput.dispatchEvent(new Event("input", { bubbles: true }));
   });
-};
-
-const resetState = () => {
-  localStorage.removeItem("savedState");
-  location = location.pathname;
 };
 
 const addFertilizer = (data) => {
@@ -142,11 +124,11 @@ const addFertRow = (numRows = 1) => {
   const tbody = document.querySelector("#fertilizer-table");
   for (let i = 0; i < numRows; i++) {
     const checklistRow = addRow(document.querySelector("#checklist-table tbody"), (event) =>
-      updateChecklistRow(event.currentTarget)
+      updateChecklistRow(event.currentTarget),
     );
     const row = addRow(tbody, (event) => updateFertRow(event.currentTarget, checklistRow), rowButtons);
     const rowSearchInput = row.querySelector("input[name=fertilizer]");
-    attachDropdownEventHandlers(rowSearchInput, allFertData());
+    attachDropdownEventHandlers(rowSearchInput, allFertData);
   }
   rowButtons.querySelectorAll("button")[1].disabled = false;
 };
@@ -171,9 +153,28 @@ const removeFertRow = () => {
   if (tbody.querySelectorAll("tr").length === 1) rowButtons.querySelectorAll("button")[1].disabled = true;
   removeRow(document.querySelector("#checklist-table tbody"));
   updateSums();
-  savedState.pop();
+  // Rows without a fertilizer have no entry in the schema, so only drop entries beyond the remaining rows
+  savedState.schema.length = Math.min(savedState.schema.length, tbody.querySelectorAll("tr").length);
   saveState();
 };
+
+const clearFertTable = () => {
+  const rowButtons = document.querySelector("#fertilizer-row-buttons");
+  const tbody = document.querySelector("#fertilizer-table");
+  const checklistTbody = document.querySelector("#checklist-table tbody");
+  while (tbody.rows.length > 1) {
+    removeRow(tbody, rowButtons);
+    removeRow(checklistTbody);
+  }
+  rowButtons.querySelectorAll("button")[1].disabled = true;
+  clearRow(tbody.rows[0]);
+  clearRow(checklistTbody.rows[0]);
+  updateSums();
+  savedState.schema = [];
+  saveState();
+};
+
+const getWaterDilution = () => toFloat(document.querySelector("#water-row input[name=dilution]").value);
 
 const updateWaterRow = (row) => {
   if (Object.keys(waterData).length === 0) return;
@@ -182,7 +183,7 @@ const updateWaterRow = (row) => {
     kh: calcKH(waterData.ks),
     ...waterData,
   };
-  const dilution = toFloat(row.querySelector("input[name=dilution]").value);
+  const dilution = getWaterDilution();
   const dilutionStr = dilution === 0 ? "unverdünnt" : formatValue(dilution, 0, "%");
   updateRow(row, { dilution: dilutionStr, ...data }, 1 - dilution / 100, waterLimits);
   updateSums();
@@ -194,13 +195,13 @@ const updateSums = () => {
     (name) => {
       let value = Array.from(
         document.querySelectorAll(`span[name=${name}]`),
-        (elem) => parseFloat(elem.dataset.value) || 0
+        (elem) => parseFloat(elem.dataset.value) || 0,
       ).reduce((a, c) => a + c, 0);
       if (name === "n") nSum = value;
       document.querySelector(`#${name}-sum`).textContent = ["n-no3", "n-nh4", "n-nu", "n-org"].includes(name)
         ? `${formatValue((value / nSum) * 100, 0, "%", "0")}`
         : formatValue(value, decimals(name));
-    }
+    },
   );
 };
 
@@ -251,8 +252,8 @@ const saveNewFertilizerForm = (event) => {
   let res = {};
   for (const [k, v] of data.entries()) {
     if (convTable[k]) {
-      res[convTable[k].to] = round(v * convTable[k].factor * 10 * density);
-    } else res[k] = isNaN(v) ? v : round(v * 10 * density);
+      res[convTable[k].to] = round(v * convTable[k].factor * 10 * density, 5);
+    } else res[k] = isNaN(v) ? v : round(v * 10 * density, 5);
   }
   addFertilizer(res);
   toggleModal(event);
@@ -325,6 +326,16 @@ const saveWaterModalForm = (event) => {
 };
 
 // Checklist Modal
+
+// Personal stock solutions, set in browser console. Example:
+// localStorage.setItem("customStockSolutions", JSON.stringify([{ name: "Stammlösung 19%", factor: 5.263 }]));
+// factor: reciprocal of the concentration (25% = 0.25 --> factor = 1 / 0.25 = 4)
+const addCustomStockSolutions = () => {
+  const stockSolutions = JSON.parse(localStorage.getItem("customStockSolutions")) || [];
+  const select = document.querySelector("#checklist-table select[name=quality]");
+  stockSolutions.forEach(({ name, factor }) => select.add(new Option(name, factor)));
+};
+
 const updateChecklistRow = (row, data) => {
   const quantSpan = row.querySelector("span[name=quantity]");
   const uSpan = row.querySelector("span[name=u]");
@@ -332,7 +343,7 @@ const updateChecklistRow = (row, data) => {
   const quality = toFloat(qualSelect.selectedOptions[0].value);
   const checklistMultiplier = toFloat(
     document.querySelector("#checklist-modal input[name=checklist-multiplier]").value,
-    1
+    1,
   );
 
   // If checked off
@@ -360,21 +371,4 @@ const updateChecklistMultiplier = (event) => {
 const resetCustomFerts = (event) => {
   localStorage.removeItem("customFertData");
   location.reload();
-};
-
-// Import Modal
-const saveImportModalForm = (event) => {
-  const data = saveModalForm(event);
-  const file = data.get("file");
-  const reader = new FileReader();
-  reader.onload = () => {
-    savedState.length = 0;
-    savedState.push(...JSON.parse(reader.result));
-    loadState();
-  };
-  reader.onerror = () => {
-    showMessage("Error reading the file. Please try again.", "error");
-  };
-  reader.readAsText(file);
-  toggleModal(event);
 };
