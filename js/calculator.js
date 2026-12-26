@@ -71,7 +71,8 @@ const toggleTheme = (event) => {
 const savedState = JSON.parse(localStorage.getItem("savedState")) || [];
 
 const saveState = () => {
-  const jsonStr = JSON.stringify(savedState);
+  // Skip rows that have no fertilizer selected yet
+  const jsonStr = JSON.stringify(savedState.filter(Boolean));
   localStorage.setItem("savedState", jsonStr);
   document.querySelector("#export-button").href = `data:application/json;charset=utf-8,${encodeURIComponent(jsonStr)}`;
   const sharePath = new URL("share", window.location.href);
@@ -84,6 +85,8 @@ const updateState = (row, id, dose) => {
 };
 
 const loadState = () => {
+  // States saved or exported by earlier versions can contain null for empty rows
+  savedState.splice(0, savedState.length, ...savedState.filter(Boolean));
   if (savedState.length == 0) return;
   if (savedState.length > 1) addFertRow(savedState.length - 1);
   document.querySelectorAll("#fertilizer-table > tr").forEach((row, index) => {
