@@ -100,11 +100,6 @@ const loadState = () => {
   });
 };
 
-const resetState = () => {
-  localStorage.removeItem("savedState");
-  location = location.pathname;
-};
-
 const addFertilizer = (data) => {
   const id = 1000 + customFertData.length;
   customFertData.push({ id: id, ...data });
@@ -146,6 +141,22 @@ const removeFertRow = () => {
   removeRow(document.querySelector("#checklist-table tbody"));
   updateSums();
   savedState.pop();
+  saveState();
+};
+
+const clearFertTable = () => {
+  const rowButtons = document.querySelector("#fertilizer-row-buttons");
+  const tbody = document.querySelector("#fertilizer-table");
+  const checklistTbody = document.querySelector("#checklist-table tbody");
+  while (tbody.rows.length > 1) {
+    removeRow(tbody, rowButtons);
+    removeRow(checklistTbody);
+  }
+  rowButtons.querySelectorAll("button")[1].disabled = true;
+  clearRow(tbody.rows[0]);
+  clearRow(checklistTbody.rows[0]);
+  updateSums();
+  savedState.length = 0;
   saveState();
 };
 
@@ -342,9 +353,11 @@ const saveImportModalForm = (event) => {
   const file = data.get("file");
   const reader = new FileReader();
   reader.onload = () => {
-    savedState.length = 0;
-    savedState.push(...JSON.parse(reader.result));
+    const importedState = JSON.parse(reader.result);
+    clearFertTable();
+    savedState.push(...importedState);
     loadState();
+    saveState();
   };
   reader.onerror = () => {
     showMessage("Error reading the file. Please try again.", "error");
