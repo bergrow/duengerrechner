@@ -12,7 +12,9 @@
     <script>
       const applySharedState = () => {
         const state = decodeSearchParam(window.location.search.substring(1) || null);
-        if (state && state.length > 0) localStorage.setItem("savedState", JSON.stringify(state));
+        if (state && state.length > 0) {
+          localStorage.setItem("savedState", JSON.stringify({ waterDilution: 0, schema: state }));
+        }
         location.replace("index.html");
       };
     </script>

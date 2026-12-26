@@ -1,5 +1,5 @@
-// Named schemas, kept in local storage as [{ name, schema }]. Exported files contain one of these objects.
-// "schema" has the same format as savedState.
+// Named schemas, kept in local storage as [{ name, waterDilution, schema }]. Exported files contain one of these objects.
+// Apart from the name, they have the same format as savedState.
 const defaultSchemaName = "Unbenannt";
 
 const getSchemas = () => JSON.parse(localStorage.getItem("savedSchemas")) || [];
@@ -9,10 +9,10 @@ const setSchemas = (schemas) => localStorage.setItem("savedSchemas", JSON.string
 const findSchema = (name) => getSchemas().find((item) => item.name === name);
 
 // Replaces a schema with the same name
-const storeSchema = (name, schema) => {
+const storeSchema = (item) => {
   const schemas = getSchemas();
-  const index = schemas.findIndex((item) => item.name === name);
-  schemas.splice(index === -1 ? schemas.length : index, 1, { name, schema });
+  const index = schemas.findIndex(({ name }) => name === item.name);
+  schemas.splice(index === -1 ? schemas.length : index, 1, item);
   setSchemas(schemas);
 };
 
@@ -24,16 +24,17 @@ const renameSchema = (oldName, newName) => {
   setSchemas(schemas.map((item) => (item.name === oldName ? { ...item, name: newName } : item)));
 };
 
-// Files exported by earlier versions contain only the schema itself, without a name
+// Files exported by earlier versions contain neither a name nor the water dilution
 const parseSchemaFile = (text) => {
   const content = JSON.parse(text);
-  const { name, schema } = Array.isArray(content) ? { schema: content } : content;
-  // Earlier versions exported null for empty rows
-  const rows = schema.filter(Boolean).map(({ id, dose }) => ({ id, dose }));
+  const { waterDilution, schema } = getState(content);
+  const rows = schema.map(({ id, dose }) => ({ id, dose }));
   if (rows.length === 0 || !rows.every(({ id, dose }) => Number.isFinite(id) && Number.isFinite(dose))) {
     throw new Error("Invalid schema");
   }
-  return { name: (isString(name) && name.trim()) || defaultSchemaName, schema: rows };
+  if (!Number.isFinite(waterDilution)) throw new Error("Invalid water dilution");
+  const name = content.name?.trim() || defaultSchemaName;
+  return { name, waterDilution, schema: rows };
 };
 
 const downloadSchema = (name) => {
@@ -71,14 +72,14 @@ const openSaveModal = (event) => {
 const saveSaveModalForm = async (event) => {
   const data = saveModalForm(event);
   if (!data) return;
-  const schema = savedState.filter(Boolean);
-  if (schema.length === 0) {
+  const state = getState(savedState);
+  if (state.schema.length === 0) {
     document.querySelector("#save-message").textContent = "Das Schema enthält noch keine Dünger.";
     return;
   }
   const name = data.get("name").trim();
   if (!(await confirmOverwrite(name))) return;
-  storeSchema(name, schema);
+  storeSchema({ name, ...state });
   closeModal(document.querySelector("#save-modal"));
 };
 
@@ -129,9 +130,9 @@ const createSchemaItem = (name, selected) => {
 
 const saveLoadModalForm = (event) => {
   const data = saveModalForm(event);
-  const { schema } = findSchema(data.get("schema"));
+  const schema = findSchema(data.get("schema"));
   clearFertTable();
-  savedState.push(...schema);
+  Object.assign(savedState, getState(schema));
   loadState();
   saveState();
   closeModal(document.querySelector("#load-modal"));
@@ -186,10 +187,10 @@ const importSchema = async (event) => {
   const message = document.querySelector("#load-message");
   message.textContent = "";
   try {
-    const { name, schema } = parseSchemaFile(await input.files[0].text());
-    if (await confirmOverwrite(name)) {
-      storeSchema(name, schema);
-      renderSchemaList(name);
+    const item = parseSchemaFile(await input.files[0].text());
+    if (await confirmOverwrite(item.name)) {
+      storeSchema(item);
+      renderSchemaList(item.name);
     }
   } catch (error) {
     message.textContent = "Die Datei konnte nicht gelesen werden oder enthält kein gültiges Schema.";
