@@ -7,9 +7,9 @@ Work happens on release branches, which are merged into `main`.
 | Branch         | Purpose                | Merged into    | Merge method     |
 | -------------- | ---------------------- | -------------- | ---------------- |
 | `releases/x.y` | Collects one release   | `main`         | Merge commit     |
-| `feature/...`  | One feature            | `releases/x.y` | Rebase and merge |
-| `fix/...`      | One bug fix            | `releases/x.y` | Rebase and merge |
-| `ci/...`       | Changes to the CI      | `releases/x.y` | Rebase and merge |
+| `feature/...`  | One feature            | `releases/x.y` | Squash and merge |
+| `fix/...`      | One bug fix            | `releases/x.y` | Squash and merge |
+| `ci/...`       | Changes to the CI      | `releases/x.y` | Squash and merge |
 
 ## Releasing
 
