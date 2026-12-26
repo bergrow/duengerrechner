@@ -25,6 +25,8 @@ var waterLimits = {
 const init = () => {
   populateWaterModalForm();
 
+  addCustomStockSolutions();
+
   const checklistRow = document.querySelector("#checklist-table tbody tr");
   checklistRow.addEventListener("input", (event) => updateChecklistRow(event.currentTarget));
 
@@ -311,6 +313,16 @@ const saveWaterModalForm = (event) => {
 };
 
 // Checklist Modal
+
+// Personal stock solutions, set in browser console. Example:
+// localStorage.setItem("customStockSolutions", JSON.stringify([{ name: "Stammlösung 19%", factor: 5.263 }]));
+// factor: reciprocal of the concentration (25% = 0.25 --> factor = 1 / 0.25 = 4)
+const addCustomStockSolutions = () => {
+  const stockSolutions = JSON.parse(localStorage.getItem("customStockSolutions")) || [];
+  const select = document.querySelector("#checklist-table select[name=quality]");
+  stockSolutions.forEach(({ name, factor }) => select.add(new Option(name, factor)));
+};
+
 const updateChecklistRow = (row, data) => {
   const quantSpan = row.querySelector("span[name=quantity]");
   const uSpan = row.querySelector("span[name=u]");
