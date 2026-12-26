@@ -258,7 +258,7 @@ tfoot th {
   overflow: hidden;
   border-color: transparent;
   background: none;
-  color: var(--pico-color);
+  color: inherit;
   text-overflow: ellipsis;
   white-space: nowrap;
   cursor: text;
