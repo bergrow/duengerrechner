@@ -238,6 +238,16 @@ tfoot th {
 #schema-list button {
   width: auto;
 }
+#schema-list svg {
+  display: block;
+  width: 1.25rem;
+  height: 1.25rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
 #schema-list button[name="rename"],
 #schema-list input {
   flex: 1;
