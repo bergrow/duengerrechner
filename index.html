@@ -30,6 +30,7 @@
     <script src="js/helper.js"></script>
     <script src="js/fertilizers.js"></script>
     <script src="js/share.js"></script>
+    <script src="js/schemas.js"></script>
     <script src="js/calculator.js"></script>
     <title>bergrows Düngerrechner</title>
   </head>
@@ -89,8 +90,8 @@
             <details class="dropdown">
               <summary role="button" class="contrast outline">Schema</summary>
               <ul dir="rtl">
-                <li><a href="#" data-target="import-modal" onclick="toggleModal(event)">Import</a></li>
-                <li><a id="export-button" href="#" download="schema.json">Export</a></li>
+                <li><a href="#" data-target="load-modal" onclick="openLoadModal(event)">Laden</a></li>
+                <li><a href="#" data-target="save-modal" onclick="openSaveModal(event)">Speichern</a></li>
                 <li><a href="#" data-target="share-modal" onclick="toggleModal(event)">Teilen</a></li>
                 <li><a href="#" onclick="clearFertTable()">Zurücksetzen</a></li>
               </ul>
@@ -586,19 +587,67 @@
           </footer>
         </article>
       </dialog>
-      <dialog id="import-modal">
+      <dialog id="load-modal">
         <article>
           <header>
-            <button aria-label="Close" rel="prev" data-target="import-modal" onclick="toggleModal(event)"></button>
-            <p><strong>📂 Schema importieren</strong></p>
+            <button aria-label="Close" rel="prev" data-target="load-modal" onclick="toggleModal(event)"></button>
+            <p><strong>📂 Schema laden</strong></p>
           </header>
-          <p>Hier kannst du ein gespeichertes Düngerschema wieder importieren.</p>
-          <form id="import-modal-form" data-target="import-modal" onsubmit="saveImportModalForm(event)">
-            <input name="file" type="file" accept="application/json" />
-          </form>
+          <p id="no-schemas">Du hast noch keine Schemas gespeichert.</p>
+          <ul id="schema-list" class="shrink"></ul>
+          <template id="schema-item">
+            <li>
+              <button type="button" name="rename" title="Umbenennen"></button>
+              <button type="button" name="load">Laden</button>
+              <button type="button" name="export" class="outline">Export</button>
+              <button type="button" name="delete" class="outline secondary">Löschen</button>
+            </li>
+          </template>
+          <label>
+            Schema aus einer Datei importieren
+            <input type="file" accept="application/json" onchange="importSchema(event)" />
+          </label>
+          <p id="load-message" class="message" role="status"></p>
           <footer>
-            <button data-target="import-modal" class="outline secondary" onclick="toggleModal(event)">Abbrechen</button>
-            <button form="import-modal-form">Importieren</button>
+            <button data-target="load-modal" class="outline secondary" onclick="toggleModal(event)">Abbrechen</button>
+          </footer>
+        </article>
+      </dialog>
+      <dialog id="save-modal">
+        <article>
+          <header>
+            <button aria-label="Close" rel="prev" data-target="save-modal" onclick="toggleModal(event)"></button>
+            <p><strong>💾 Schema speichern</strong></p>
+          </header>
+          <form id="save-modal-form" onsubmit="saveSaveModalForm(event)">
+            <label>
+              Name
+              <input
+                name="name"
+                type="text"
+                pattern=".*\S.*"
+                title="Bitte gib einen Namen ein."
+                autocomplete="off"
+                autofocus
+                required
+              />
+            </label>
+          </form>
+          <p id="save-message" class="message" role="status"></p>
+          <footer>
+            <button data-target="save-modal" class="outline secondary" onclick="toggleModal(event)">Abbrechen</button>
+            <button form="save-modal-form">Speichern</button>
+          </footer>
+        </article>
+      </dialog>
+      <dialog id="confirm-modal">
+        <article>
+          <p></p>
+          <footer>
+            <form method="dialog">
+              <button value="cancel" class="outline secondary">Abbrechen</button>
+              <button value="confirm"></button>
+            </form>
           </footer>
         </article>
       </dialog>
@@ -609,9 +658,7 @@
             <p><strong>🔗 Schema teilen</strong></p>
           </header>
           <p>Über diesen Link kannst du dein erstelltes Schema mit anderen teilen:</p>
-          <form id="import-modal-form" data-target="import-modal" onsubmit="saveImportModalForm(event)">
-            <input id="share-link" type="text" readonly="true" />
-          </form>
+          <input id="share-link" type="text" readonly="true" />
           <footer>
             <button data-target="share-modal" onclick="toggleModal(event)">Fertig</button>
           </footer>

@@ -226,6 +226,40 @@ tfoot th {
 #checklist-modal select {
   margin-bottom: 0;
 }
+#schema-list {
+  padding: 0;
+}
+#schema-list li {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  list-style: none;
+}
+#schema-list button {
+  width: auto;
+}
+#schema-list button[name="rename"],
+#schema-list input {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+}
+#schema-list button[name="rename"] {
+  overflow: hidden;
+  border-color: transparent;
+  background: none;
+  color: var(--pico-color);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: text;
+}
+#confirm-modal form {
+  display: contents;
+}
+.message {
+  margin-bottom: 0;
+  color: var(--pico-del-color);
+}
 .checked-off span {
   color: var(--pico-muted-color);
   text-decoration: line-through;
