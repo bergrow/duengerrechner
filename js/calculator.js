@@ -37,8 +37,11 @@ const init = () => {
   attachDropdownEventHandlers(fertRowSearchInput, allFertData);
 
   const waterRow = document.querySelector("#water-row");
-  waterRow.addEventListener("input", (event) => updateWaterRow(event.currentTarget));
-  updateWaterRow(waterRow);
+  waterRow.addEventListener("input", (event) => {
+    updateWaterRow(event.currentTarget);
+    savedState.waterDilution = getWaterDilution();
+    saveState();
+  });
 
   const shareLink = document.querySelector("#share-link");
   shareLink.addEventListener("focus", () => shareLink.select());
@@ -70,32 +73,42 @@ const toggleTheme = (event) => {
 };
 
 // Main Table
-const savedState = JSON.parse(localStorage.getItem("savedState")) || [];
+
+// Rebuilds a state in the current format. In earlier versions, a state was only the array of fertilizers.
+// Rows that have no fertilizer selected yet are skipped.
+const getState = (state) => ({
+  waterDilution: state?.waterDilution ?? 0,
+  schema: (state?.schema ?? state ?? []).filter(Boolean),
+});
+
+const savedState = getState(JSON.parse(localStorage.getItem("savedState")));
 
 const saveState = () => {
-  // Skip rows that have no fertilizer selected yet
-  localStorage.setItem("savedState", JSON.stringify(savedState.filter(Boolean)));
+  localStorage.setItem("savedState", JSON.stringify(getState(savedState)));
   const sharePath = new URL("share", window.location.href);
-  document.querySelector("#share-link").value = `${sharePath}?${encodeSearchParam(savedState)}`;
+  document.querySelector("#share-link").value = `${sharePath}?${encodeSearchParam(savedState.schema)}`;
 };
 
 const updateState = (row, id, dose) => {
-  savedState[row.rowIndex - 2] = { id: id, dose: dose };
+  savedState.schema[row.rowIndex - 2] = { id: id, dose: dose };
   saveState();
 };
 
 const loadState = () => {
-  // States saved or exported by earlier versions can contain null for empty rows
-  savedState.splice(0, savedState.length, ...savedState.filter(Boolean));
-  if (savedState.length == 0) return;
-  if (savedState.length > 1) addFertRow(savedState.length - 1);
+  const { waterDilution, schema } = savedState;
+  const waterInput = document.querySelector("#water-row input[name=dilution]");
+  waterInput.value = waterDilution;
+  waterInput.dispatchEvent(new Event("input", { bubbles: true }));
+
+  if (schema.length == 0) return;
+  if (schema.length > 1) addFertRow(schema.length - 1);
   document.querySelectorAll("#fertilizer-table > tr").forEach((row, index) => {
-    const data = allFertData().find((item) => item.id == savedState[index].id);
+    const data = allFertData().find((item) => item.id == schema[index].id);
     if (data === undefined) return;
     const rowSearchInput = row.querySelector("input[name=fertilizer]");
     const doseInput = row.querySelector("input[name=dose]");
     rowSearchInput.value = data.name;
-    doseInput.value = savedState[index].dose;
+    doseInput.value = schema[index].dose;
     doseInput.dispatchEvent(new Event("input", { bubbles: true }));
   });
 };
@@ -140,8 +153,8 @@ const removeFertRow = () => {
   if (tbody.querySelectorAll("tr").length === 1) rowButtons.querySelectorAll("button")[1].disabled = true;
   removeRow(document.querySelector("#checklist-table tbody"));
   updateSums();
-  // Rows without a fertilizer have no entry in savedState, so only drop entries beyond the remaining rows
-  savedState.length = Math.min(savedState.length, tbody.querySelectorAll("tr").length);
+  // Rows without a fertilizer have no entry in the schema, so only drop entries beyond the remaining rows
+  savedState.schema.length = Math.min(savedState.schema.length, tbody.querySelectorAll("tr").length);
   saveState();
 };
 
@@ -157,9 +170,11 @@ const clearFertTable = () => {
   clearRow(tbody.rows[0]);
   clearRow(checklistTbody.rows[0]);
   updateSums();
-  savedState.length = 0;
+  savedState.schema = [];
   saveState();
 };
+
+const getWaterDilution = () => toFloat(document.querySelector("#water-row input[name=dilution]").value);
 
 const updateWaterRow = (row) => {
   if (Object.keys(waterData).length === 0) return;
@@ -168,7 +183,7 @@ const updateWaterRow = (row) => {
     kh: calcKH(waterData.ks),
     ...waterData,
   };
-  const dilution = toFloat(row.querySelector("input[name=dilution]").value);
+  const dilution = getWaterDilution();
   const dilutionStr = dilution === 0 ? "unverdünnt" : formatValue(dilution, 0, "%");
   updateRow(row, { dilution: dilutionStr, ...data }, 1 - dilution / 100, waterLimits);
   updateSums();
