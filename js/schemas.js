@@ -85,32 +85,51 @@ const saveSaveModalForm = async (event) => {
 // Load Modal
 const openLoadModal = (event) => {
   document.querySelector("#load-message").textContent = "";
-  renderSchemaList();
+  renderSchemaList(null);
   toggleModal(event);
 };
 
-const renderSchemaList = () => {
-  const schemas = getSchemas();
-  document.querySelector("#schema-list").replaceChildren(...schemas.map(({ name }) => createSchemaItem(name)));
-  document.querySelector("#no-schemas").classList.toggle("hidden", schemas.length > 0);
+const getSelectedSchemaName = () => document.querySelector("#schema-list input[name=schema]:checked")?.value;
+
+const updateOpenButton = () => {
+  document.querySelector("#open-button").disabled = getSelectedSchemaName() === undefined;
 };
 
-const createSchemaItem = (name) => {
-  const item = document.querySelector("#schema-item").content.firstElementChild.cloneNode(true);
-  const nameButton = item.querySelector("button[name=rename]");
+// Keeps the current selection by default
+const renderSchemaList = (selectedName = getSelectedSchemaName()) => {
+  const schemas = getSchemas();
+  document
+    .querySelector("#schema-list")
+    .replaceChildren(...schemas.map(({ name }) => createSchemaItem(name, name === selectedName)));
+  document.querySelector("#load-modal-form").classList.toggle("hidden", schemas.length === 0);
+  document.querySelector("#no-schemas").classList.toggle("hidden", schemas.length > 0);
+  updateOpenButton();
+};
+
+const setSchemaItemName = (radio, nameButton, name) => {
+  radio.value = name;
+  radio.setAttribute("aria-label", name);
   nameButton.textContent = name;
-  nameButton.addEventListener("click", () => editSchemaName(nameButton));
+};
+
+const createSchemaItem = (name, selected) => {
+  const item = document.querySelector("#schema-item").content.firstElementChild.cloneNode(true);
+  const radio = item.querySelector("input[name=schema]");
+  const nameButton = item.querySelector("button[name=rename]");
+  setSchemaItemName(radio, nameButton, name);
+  radio.checked = selected;
+  nameButton.addEventListener("click", () => editSchemaName(radio, nameButton));
   // The name can change while the list is shown, so always read the current one
   const addAction = (action, handler) =>
     item.querySelector(`button[name=${action}]`).addEventListener("click", () => handler(nameButton.textContent));
-  addAction("load", loadSchema);
   addAction("export", downloadSchema);
   addAction("delete", confirmDeleteSchema);
   return item;
 };
 
-const loadSchema = (name) => {
-  const { schema } = findSchema(name);
+const saveLoadModalForm = (event) => {
+  const data = saveModalForm(event);
+  const { schema } = findSchema(data.get("schema"));
   clearFertTable();
   savedState.push(...schema);
   loadState();
@@ -124,7 +143,7 @@ const confirmDeleteSchema = async (name) => {
   renderSchemaList();
 };
 
-const editSchemaName = (nameButton) => {
+const editSchemaName = (radio, nameButton) => {
   const oldName = nameButton.textContent;
   const input = document.createElement("input");
   input.type = "text";
@@ -141,7 +160,7 @@ const editSchemaName = (nameButton) => {
       const overwrites = findSchema(newName) !== undefined;
       if (await confirmOverwrite(newName)) {
         renameSchema(oldName, newName);
-        nameButton.textContent = newName;
+        setSchemaItemName(radio, nameButton, newName);
         if (overwrites) return renderSchemaList();
       }
     }
@@ -170,7 +189,7 @@ const importSchema = async (event) => {
     const { name, schema } = parseSchemaFile(await input.files[0].text());
     if (await confirmOverwrite(name)) {
       storeSchema(name, schema);
-      renderSchemaList();
+      renderSchemaList(name);
     }
   } catch (error) {
     message.textContent = "Die Datei konnte nicht gelesen werden oder enthält kein gültiges Schema.";

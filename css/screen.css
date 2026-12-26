@@ -245,6 +245,9 @@ tfoot th {
 #schema-list button[name="delete"]:hover {
   --pico-color: var(--pico-del-color);
 }
+#schema-list input[type="radio"]:not(:checked) {
+  --pico-border-color: var(--pico-muted-color);
+}
 #schema-list svg {
   display: block;
   width: 1.25rem;
@@ -256,7 +259,7 @@ tfoot th {
   stroke-linejoin: round;
 }
 #schema-list button[name="rename"],
-#schema-list input {
+#schema-list input[type="text"] {
   flex: 1;
   min-width: 0;
   text-align: left;
